@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#c8553d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="家人生日" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>家人生日</title>
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --card: #ffffff;
+      --soft: #f2ece2;
+      --ink: #1a1714;
+      --muted: #5a534b;
+      --line: #e2d9cb;
+      --red: #c8553d;
+      --green: #1d755d;
+      --blue: #29599c;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ece6dc;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      min-height: 100%;
+    }
+
+    .app {
+      max-width: 520px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background: var(--bg);
+      padding-bottom: calc(98px + env(safe-area-inset-bottom));
+      box-shadow: 0 0 36px rgba(0, 0, 0, 0.08);
+    }
+
+    /* 温暖大字顶栏 */
+    .header {
+      background: var(--red);
+      color: #fff;
+      padding: calc(20px + env(safe-area-inset-top)) 20px 22px;
+      border-radius: 0 0 24px 24px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+    }
+
+    .today {
+      margin: 8px 0 0;
+      font-size: 17px;
+      opacity: 0.95;
+    }
+
+    .content {
+      padding: 18px 16px 24px;
+    }
+
+    /* 第一眼：下一个谁过生日 + 超大朗读按钮 */
+    .next-card {
+      background: linear-gradient(135deg, #fffaf3, #ffefe0);
+      border: 2px solid #eab795;
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .next-label {
+      font-size: 16px;
+      font-weight: 800;
+      color: #a63d22;
+      margin-bottom: 6px;
+    }
+
+    .next-text {
+      font-size: 20px;
+      font-weight: 900;
+      line-height: 1.5;
+      color: #241c16;
+      margin: 0 0 14px;
+    }
+
+    .speak-big {
+      width: 100%;
+      padding: 14px 16px;
+      border: none;
+      border-radius: 14px;
+      background: var(--green);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(29, 117, 93, 0.25);
+    }
+
+    .speak-big:active { transform: scale(0.98); }
+
+    /* 清爽大字名单 */
+    .section-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--muted);
+      margin: 6px 4px 12px;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .person {
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.03);
+    }
+
+    .person.today {
+      border: 2.5px solid var(--red);
+      background: #fff8f3;
+    }
+
+    .person.soon {
+      border-color: #e6b392;
+    }
+
+    .p-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .p-name {
+      font-size: 23px;
+      font-weight: 900;
+      margin: 0;
+    }
+
+    .p-days {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .p-days-num {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1.05;
+      color: var(--green);
+    }
+
+    .person.soon .p-days-num,
+    .person.today .p-days-num { color: var(--red); }
+
+    .p-days-unit {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .p-dates {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #faf8f4;
+      border-radius: 12px;
+      font-size: 16.5px;
+      color: #3d3730;
+      line-height: 1.65;
+    }
+
+    .p-note {
+      margin-top: 8px;
+      padding: 9px 12px;
+      background: rgba(29, 117, 93, 0.09);
+      border-radius: 10px;
+      font-size: 15.5px;
+      color: #1c4c3f;
+    }
+
+    /* 仅在“子女管理”模式下才出现的编辑删除按钮（防老人误触） */
+    .manage-row {
+      display: none;
+      margin-top: 12px;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    body.manage-mode .manage-row { display: flex; }
+
+    .m-btn {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: none;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      background: var(--soft);
+      color: var(--ink);
+    }
+
+    .m-btn.del {
+      background: rgba(200, 85, 61, 0.14);
+      color: #a6321b;
+    }
+
+    /* 底部不起眼的子女维护入口 */
+    .admin-bar {
+      margin-top: 28px;
+      text-align: center;
+    }
+
+    .admin-toggle {
+      background: none;
+      border: none;
+      color: #8c8378;
+      font-size: 14px;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 8px 12px;
+    }
+
+    .admin-panel {
+      display: none;
+      margin-top: 12px;
+      background: var(--card);
+      border: 1.5px dashed var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      text-align: left;
+    }
+
+    body.manage-mode .admin-panel { display: block; }
+
+    .admin-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--soft);
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    /* 底部超大双键栏（只有两个最常用按钮） */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 520px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1.5px solid var(--line);
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      z-index: 40;
+    }
+
+    .bar-btn {
+      padding: 14px 10px;
+      border-radius: 14px;
+      border: none;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .bar-btn.add {
+      background: var(--red);
+      color: #fff;
+    }
+
+    .bar-btn.share {
+      background: var(--soft);
+      color: var(--ink);
+      border: 1.5px solid var(--line);
+    }
+
+    .bar-btn:active { transform: scale(0.97); }
+
+    /* 全屏简化弹窗（添加/修改 & 分享） */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 16, 12, 0.52);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 60;
+    }
+
+    .modal-bg.open { display: flex; }
+
+    .sheet {
+      background: #fff;
+      width: 100%;
+      max-width: 520px;
+      border-radius: 24px 24px 0 0;
+      padding: 22px 20px calc(22px + env(safe-area-inset-bottom));
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .sheet h2 {
+      margin: 0 0 16px;
+      font-size: 21px;
+      font-weight: 900;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 16px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .f-in, .f-sel {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1.5px solid #d5cbb9;
+      background: #fdfbf7;
+      font-size: 17px;
+      color: var(--ink);
+      font-family: inherit;
+      outline: none;
+    }
+
+    .f-in:focus, .f-sel:focus { border-color: var(--red); background: #fff; }
+
+    .cal-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .cal-opt {
+      padding: 13px;
+      border-radius: 12px;
+      border: 1.5px solid #d5cbb9;
+      background: #fdfbf7;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .cal-opt.active {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+    }
+
+    .two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .sheet-actions {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1f1b17;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 999px;
+      font-size: 15.5px;
+      font-weight: 700;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>🎂 家人生日</h1>
+      <p class="today" id="todayLine">正在加载日期...</p>
+    </header>
+
+    <div class="content">
+      <!-- 顶部大字预告 -->
+      <section class="next-card">
+        <div class="next-label">🎉 最近的生日提醒</div>
+        <p class="next-text" id="nextText">加载中...</p>
+        <button class="speak-big" id="speakBtn">🔊 点这里念给我听</button>
+      </section>
+
+      <!-- 全家人生日名单 -->
+      <div class="section-title" id="listTitle">全家人名单</div>
+      <div class="list" id="bdayList"></div>
+
+      <!-- 藏在最底部的子女管理入口 -->
+      <div class="admin-bar">
+        <button class="admin-toggle" id="adminToggle">🔧 子女管理（修改 / 删除 / 导出日历）</button>
+        <div class="admin-panel">
+          <div style="font-size:14px;color:var(--muted);margin-bottom:8px;">
+            已开启管理模式：现在每张卡片下方都会显示「修改」和「删除」按钮。帮爸妈整理完后再点一次上方文字关闭，防止误删。
+          </div>
+          <button class="admin-btn" id="icsBtn" style="background:var(--green);color:#fff;border-color:var(--green);">📅 导出日历提醒文件 (.ics)</button>
+          <button class="admin-btn" id="clearSampleBtn">🧹 清空示例数据（重新录入）</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部只有 2 个大按钮 -->
+    <div class="bottom-bar">
+      <button class="bar-btn add" id="openAddBtn">➕ 记个生日</button>
+      <button class="bar-btn share" id="openShareBtn">📤 发给家人</button>
+    </div>
+  </div>
+
+  <!-- 极简添加/修改弹窗 -->
+  <div class="modal-bg" id="addModal">
+    <div class="sheet">
+      <h2 id="sheetTitle">➕ 记一个生日</h2>
+      <form id="bdayForm">
+        <input type="hidden" id="editId" />
+        <div class="field">
+          <label>1. 叫什么名字？</label>
+          <input class="f-in" id="fName" type="text" placeholder="如：妈妈、大姐、小宝" required />
+        </div>
+        <div class="field">
+          <label>2. 过阴历还是阳历？</label>
+          <div class="cal-switch">
+            <button type="button" class="cal-opt active" id="optLunar">🌙 阴历（农历）</button>
+            <button type="button" class="cal-opt" id="optSolar">☀️ 阳历（公历）</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>3. 几月几号？</label>
+          <div class="two">
+            <select class="f-sel" id="fMonth"></select>
+            <select class="f-sel" id="fDay"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>4. 备注（选填，比如喜欢吃啥）</label>
+          <input class="f-in" id="fNote" type="text" placeholder="可不填" />
+        </div>
+        <div class="sheet-actions">
+          <button type="button" class="bar-btn share" id="cancelAddBtn">取消</button>
+          <button type="submit" class="bar-btn add" style="background:var(--green);">✅ 保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 发给家人专属链接弹窗 -->
+  <div class="modal-bg" id="shareModal">
+    <div class="sheet">
+      <h2>📤 发到微信群，全家同步！</h2>
+      <p style="font-size:15.5px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
+        把下面这段带链接的文字发到家庭微信群，<strong>爸妈和姐姐点一下链接就会自动打开，而且全家人名单全都在里面</strong>，不用自己输！
+      </p>
+      <textarea class="f-in" id="shareBox" rows="4" readonly style="font-size:14px;"></textarea>
+      <div class="sheet-actions" style="grid-template-columns:1fr 2fr;">
+        <button type="button" class="bar-btn share" id="closeShareBtn">关闭</button>
+        <button type="button" class="bar-btn add" id="copyShareBtn" style="background:var(--green);">📋 一键复制发微信</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // ==================== 1900–2100 精准农历换算 ====================
+    const LUNAR_INFO = [
+      0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,
+      0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,
+      0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,
+      0x06566,0x0d4a0,0x0ea50,0x06e95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,
+      0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,
+      0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,
+      0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,
+      0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b6a0,0x195a6,
+      0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,
+      0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x055c0,0x0ab60,0x096d5,0x092e0,
+      0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,
+      0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,
+      0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,
+      0x05aa0,0x076a3,0x096d0,0x04afb,0x04ad0,0x0a4d0,0x1d0b6,0x0d250,0x0d520,0x0dd45,
+      0x0b5a0,0x056d0,0x055b2,0x049b0,0x0a577,0x0a4b0,0x0aa50,0x1b255,0x06d20,0x0ada0,
+      0x14b63,0x09370,0x049f8,0x04970,0x064b0,0x168a6,0x0ea50,0x06b20,0x1a6c4,0x0aae0,
+      0x0a2e0,0x0d2e3,0x0c960,0x0d557,0x0d4a0,0x0da50,0x05d55,0x056a0,0x0a6d0,0x055d4,
+      0x052d0,0x0a9b8,0x0a950,0x0b4a0,0x0b6a6,0x0ad50,0x055a0,0x0aba4,0x0a5b0,0x052b0,
+      0x0b273,0x06930,0x07337,0x06aa0,0x0ad50,0x14b55,0x04b60,0x0a570,0x054e4,0x0d160,
+      0x0e968,0x0d520,0x0daa0,0x16aa6,0x056d0,0x04ae0,0x0a9d4,0x0a2d0,0x0d150,0x0f252,
+      0x0d520
+    ];
+    const LM = ['正月','二月','三月','四月','五月','六月','七月','八月','九月','十月','冬月','腊月'];
+    const LD = [
+      '初一','初二','初三','初四','初五','初六','初七','初八','初九','初十',
+      '十一','十二','十三','十四','十五','十六','十七','十八','十九','二十',
+      '廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'
+    ];
+    function leapMonth(y) { return LUNAR_INFO[y - 1900] & 0xf; }
+    function leapDays(y) { return leapMonth(y) ? ((LUNAR_INFO[y - 1900] & 0x10000) ? 30 : 29) : 0; }
+    function monthDays(y, m) { return (LUNAR_INFO[y - 1900] & (0x10000 >> m)) ? 30 : 29; }
+    function lYearDays(y) {
+      let s = 348;
+      for (let i = 0x8000; i > 0x8; i >>= 1) s += (LUNAR_INFO[y - 1900] & i) ? 1 : 0;
+      return s + leapDays(y);
+    }
+    function lunarToSolar(ly, lm, ld) {
+      if (ly < 1900 || ly > 2099) return null;
+      let off = 0;
+      for (let y = 1900; y < ly; y++) off += lYearDays(y);
+      const leap = leapMonth(ly);
+      for (let m = 1; m < lm; m++) {
+        off += monthDays(ly, m);
+        if (leap > 0 && m === leap) off += leapDays(ly);
+      }
+      off += Math.min(ld, monthDays(ly, lm)) - 1;
+      const d = new Date(Date.UTC(1900, 0, 31) + off * 86400000);
+      return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    }
+    function stripTime(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+    function getNextBirthday(p, today) {
+      const t0 = stripTime(today);
+      const yNow = t0.getFullYear();
+      if (p.cal === 'solar') {
+        for (let y = yNow; y <= yNow + 2; y++) {
+          const maxD = new Date(y, p.month, 0).getDate();
+          const cand = new Date(y, p.month - 1, Math.min(p.day, maxD));
+          const diff = Math.round((cand - t0) / 86400000);
+          if (diff >= 0) return { nextDate: cand, daysLeft: diff };
+        }
+      } else {
+        for (let ly = yNow - 1; ly <= yNow + 2; ly++) {
+          const cand = lunarToSolar(ly, p.month, p.day);
+          if (!cand) continue;
+          const diff = Math.round((cand - t0) / 86400000);
+          if (diff >= 0) return { nextDate: cand, daysLeft: diff };
+        }
+      }
+      return { nextDate: t0, daysLeft: 999 };
+    }
+
+    // ==================== 数据存储与链接一键同步 ====================
+    const KEY = 'mom_bday_simple_v1';
+    const DEFAULT_LIST = [
+      { id: 'd1', name: '示例：妈妈', cal: 'lunar', month: 11, day: 15, note: '点最底下「子女管理」可以修改或删掉示例' },
+      { id: 'd2', name: '示例：爸爸', cal: 'solar', month: 12, day: 20, note: '点下方「记个生日」就能添加家人' }
+    ];
+
+    let people = [];
+    let formCal = 'lunar';
+
+    function encodeList(list) {
+      const compact = list.map(p => [p.name, p.cal === 'lunar' ? 1 : 0, p.month, p.day, p.note || '']);
+      const bytes = new TextEncoder().encode(JSON.stringify(compact));
+      let bin = '';
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeList(code) {
+      const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const arr = JSON.parse(new TextDecoder().decode(bytes));
+      return arr.map((x, idx) => ({
+        id: 'sync-' + Date.now() + '-' + idx,
+        name: x[0],
+        cal: x[1] ? 'lunar' : 'solar',
+        month: x[2],
+        day: x[3],
+        note: x[4] || ''
+      }));
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        people = raw ? JSON.parse(raw) : [...DEFAULT_LIST];
+      } catch {
+        people = [...DEFAULT_LIST];
+      }
+      // 点开家人发来的专属链接时，自动同步全家人名单！
+      const hash = location.hash || '';
+      if (hash.startsWith('#b=')) {
+        try {
+          const incoming = decodeList(hash.slice(3));
+          if (incoming.length > 0) {
+            people = incoming;
+            save();
+            history.replaceState(null, '', location.pathname);
+            setTimeout(() => toast(`🎉 已自动同步全家人 ${incoming.length} 条生日！`), 350);
+          }
+        } catch {}
+      }
+    }
+
+    function save() { localStorage.setItem(KEY, JSON.stringify(people)); }
+
+    const toastEl = document.getElementById('toast');
+    let tTimer = null;
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(tTimer);
+      tTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+    }
+
+    function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+    function fmtBirth(p) { return p.cal === 'lunar' ? `阴历 ${LM[p.month - 1]}${LD[p.day - 1]}` : `阳历 ${p.month}月${p.day}日`; }
+    function fmtSolar(d) { return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`; }
+
+    function render() {
+      const today = new Date();
+      const wk = ['日','一','二','三','四','五','六'][today.getDay()];
+      document.getElementById('todayLine').textContent =
+        `今天是 ${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日 星期${wk}`;
+
+      const sorted = people.map(p => ({ ...p, ...getNextBirthday(p, today) }))
+        .sort((a, b) => a.daysLeft - b.daysLeft);
+
+      const nextText = document.getElementById('nextText');
+      if (sorted.length === 0) {
+        nextText.textContent = '还没记家人的生日，点下面「➕ 记个生日」开始吧！';
+      } else {
+        const first = sorted[0];
+        if (first.daysLeft === 0) {
+          nextText.innerHTML = `🎂 今天就是 <span style="color:#c8553d;">${esc(first.name)}</span> 的生日，快去发个祝福吧！`;
+        } else {
+          nextText.innerHTML = `下一个过生日的是 <span style="color:#c8553d;">${esc(first.name)}</span>，还有 <strong>${first.daysLeft} 天</strong>（阳历 ${first.nextDate.getMonth() + 1}月${first.nextDate.getDate()}日）`;
+        }
+      }
+
+      document.getElementById('listTitle').textContent = `全家人名单（共 ${sorted.length} 人）`;
+      const listEl = document.getElementById('bdayList');
+      listEl.innerHTML = '';
+
+      sorted.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'person' + (p.daysLeft === 0 ? ' today' : p.daysLeft <= 15 ? ' soon' : '');
+        div.innerHTML = `
+          <div class="p-top">
+            <h3 class="p-name">${esc(p.name)}</h3>
+            <div class="p-days">
+              <div class="p-days-num">${p.daysLeft === 0 ? '今天!' : p.daysLeft}</div>
+              <div class="p-days-unit">${p.daysLeft === 0 ? '🎂 生日快乐' : '天后'}</div>
+            </div>
+          </div>
+          <div class="p-dates">
+            <div>📅 <strong>${fmtBirth(p)}</strong></div>
+            <div>🗓️ 下次阳历：<strong>${fmtSolar(p.nextDate)}</strong></div>
+          </div>
+          ${p.note ? `<div class="p-note">🎁 ${esc(p.note)}</div>` : ''}
+          <div class="manage-row">
+            <button class="m-btn" data-edit="${p.id}">修改</button>
+            <button class="m-btn del" data-del="${p.id}">删除</button>
+          </div>
+        `;
+        listEl.appendChild(div);
+      });
+
+      listEl.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openAdd(b.dataset.edit));
+      listEl.querySelectorAll('[data-del]').forEach(b => {
+        b.onclick = () => {
+          const item = people.find(x => x.id === b.dataset.del);
+          if (item && confirm(`确定删掉「${item.name}」吗？`)) {
+            people = people.filter(x => x.id !== b.dataset.del);
+            save();
+            render();
+            toast('已删除');
+          }
+        };
+      });
+    }
+
+    // ==================== 语音朗读 ====================
+    document.getElementById('speakBtn').onclick = () => {
+      if (!('speechSynthesis' in window)) {
+        toast('微信里暂不支持语音，点右上角用浏览器打开就能听语音哦');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const today = new Date();
+      const sorted = people.map(p => ({ ...p, ...getNextBirthday(p, today) })).sort((a, b) => a.daysLeft - b.daysLeft);
+      let msg = `今天是 ${today.getMonth() + 1} 月 ${today.getDate()} 日。`;
+      if (sorted.length === 0) {
+        msg += '目前还没有记录家人生日。';
+      } else {
+        const top = sorted.slice(0, 3);
+        top.forEach(p => {
+          if (p.daysLeft === 0) msg += `今天就是${p.name}的生日，祝生日快乐！`;
+          else msg += `${p.name}还有 ${p.daysLeft} 天过生日，在 ${p.nextDate.getMonth() + 1} 月 ${p.nextDate.getDate()} 日。`;
+        });
+      }
+      const u = new SpeechSynthesisUtterance(msg);
+      u.lang = 'zh-CN';
+      u.rate = 0.88;
+      window.speechSynthesis.speak(u);
+      toast('🔊 正在为您念出来...');
+    };
+
+    // ==================== 极简添加 / 修改 ====================
+    const addModal = document.getElementById('addModal');
+    const fMonth = document.getElementById('fMonth');
+    const fDay = document.getElementById('fDay');
+    const optLunar = document.getElementById('optLunar');
+    const optSolar = document.getElementById('optSolar');
+
+    function fillDate(cal, mSel = 1, dSel = 1) {
+      formCal = cal;
+      optLunar.classList.toggle('active', cal === 'lunar');
+      optSolar.classList.toggle('active', cal === 'solar');
+      fMonth.innerHTML = '';
+      for (let m = 1; m <= 12; m++) {
+        const o = document.createElement('option');
+        o.value = String(m);
+        o.textContent = cal === 'lunar' ? `阴历 ${LM[m - 1]}` : `${m} 月`;
+        if (m === mSel) o.selected = true;
+        fMonth.appendChild(o);
+      }
+      fDay.innerHTML = '';
+      const maxD = cal === 'lunar' ? 30 : 31;
+      for (let d = 1; d <= maxD; d++) {
+        const o = document.createElement('option');
+        o.value = String(d);
+        o.textContent = cal === 'lunar' ? LD[d - 1] : `${d} 日`;
+        if (d === dSel) o.selected = true;
+        fDay.appendChild(o);
+      }
+    }
+
+    optLunar.onclick = () => fillDate('lunar', parseInt(fMonth.value || '1', 10), Math.min(30, parseInt(fDay.value || '1', 10)));
+    optSolar.onclick = () => fillDate('solar', parseInt(fMonth.value || '1', 10), parseInt(fDay.value || '1', 10));
+
+    function openAdd(editId = null) {
+      document.getElementById('bdayForm').reset();
+      document.getElementById('editId').value = editId || '';
+      if (editId) {
+        const p = people.find(x => x.id === editId);
+        if (!p) return;
+        document.getElementById('sheetTitle').textContent = `✏️ 修改：${p.name}`;
+        document.getElementById('fName').value = p.name;
+        document.getElementById('fNote').value = p.note || '';
+        fillDate(p.cal, p.month, p.day);
+      } else {
+        document.getElementById('sheetTitle').textContent = '➕ 记一个生日';
+        fillDate('lunar', 1, 1);
+      }
+      addModal.classList.add('open');
+    }
+
+    document.getElementById('openAddBtn').onclick = () => openAdd(null);
+    document.getElementById('cancelAddBtn').onclick = () => addModal.classList.remove('open');
+    addModal.onclick = (e) => { if (e.target === addModal) addModal.classList.remove('open'); };
+
+    document.getElementById('bdayForm').onsubmit = (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editId').value || ('p-' + Date.now());
+      const obj = {
+        id,
+        name: document.getElementById('fName').value.trim(),
+        cal: formCal,
+        month: parseInt(fMonth.value, 10),
+        day: parseInt(fDay.value, 10),
+        note: document.getElementById('fNote').value.trim()
+      };
+      const idx = people.findIndex(x => x.id === id);
+      if (idx >= 0) people[idx] = obj; else people.push(obj);
+      save();
+      addModal.classList.remove('open');
+      render();
+      toast(`✅ 已记下「${obj.name}」的生日`);
+    };
+
+    // ==================== 一键生成全家同步链接发微信 ====================
+    const shareModal = document.getElementById('shareModal');
+    const shareBox = document.getElementById('shareBox');
+    document.getElementById('openShareBtn').onclick = () => {
+      const code = encodeList(people);
+      const baseUrl = location.origin + location.pathname;
+      const link = location.protocol.startsWith('http') ? `${baseUrl}#b=${code}` : `#b=${code}`;
+      shareBox.value = `🎂 这是咱们全家人的生日表，在微信里直接点开就能看：\n${link}`;
+      shareModal.classList.add('open');
+    };
+    document.getElementById('closeShareBtn').onclick = () => shareModal.classList.remove('open');
+    shareModal.onclick = (e) => { if (e.target === shareModal) shareModal.classList.remove('open'); };
+
+    document.getElementById('copyShareBtn').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(shareBox.value);
+        toast('✅ 已复制！去微信群粘贴发送就行');
+      } catch {
+        shareBox.focus();
+        shareBox.select();
+        document.execCommand('copy');
+        toast('✅ 已选中并复制！去微信群粘贴发送');
+      }
+    };
+
+    // ==================== 子女管理模式 & 导出日历 ====================
+    document.getElementById('adminToggle').onclick = () => {
+      const on = document.body.classList.toggle('manage-mode');
+      document.getElementById('adminToggle').textContent = on ? '✅ 点这里退出子女管理模式' : '🔧 子女管理（修改 / 删除 / 导出日历）';
+    };
+
+    document.getElementById('clearSampleBtn').onclick = () => {
+      if (confirm('确定清空当前列表，重新录入家人生日吗？')) {
+        people = [];
+        save();
+        render();
+        toast('已清空，点「➕ 记个生日」开始录入');
+      }
+    };
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function toIcs(d) { return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`; }
+    document.getElementById('icsBtn').onclick = () => {
+      if (people.length === 0) { toast('列表为空'); return; }
+      const today = new Date(), yNow = today.getFullYear();
+      const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//FamilyBday//CN','CALSCALE:GREGORIAN','X-WR-CALNAME:家人生日'];
+      function push(uid, d, title, desc, yearly) {
+        lines.push('BEGIN:VEVENT',`UID:${uid}@familybday`,`DTSTART:${toIcs(d)}T090000`,`DTEND:${toIcs(d)}T093000`);
+        if (yearly) lines.push('RRULE:FREQ=YEARLY');
+        lines.push(`SUMMARY:${title}`);
+        if (desc) lines.push(`DESCRIPTION:${desc.replace(/\n/g,'\\n')}`);
+        lines.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${title}`,'TRIGGER:PT0M','END:VALARM');
+        lines.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:还有3天就是${title}`,'TRIGGER:-P3D','END:VALARM','END:VEVENT');
+      }
+      people.forEach(p => {
+        const desc = `${fmtBirth(p)}${p.note ? '｜' + p.note : ''}`;
+        if (p.cal === 'solar') push(p.id, getNextBirthday(p, today).nextDate, `🎂 ${p.name}的生日`, desc, true);
+        else for (let ly = yNow; ly < yNow + 5; ly++) {
+          const sd = lunarToSolar(ly, p.month, p.day);
+          if (sd && sd >= stripTime(today)) push(`${p.id}-${ly}`, sd, `🎂 ${p.name}的生日(阴历)`, desc, false);
+        }
+      });
+      lines.push('END:VCALENDAR');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
+      a.download = '家人生日提醒.ics';
+      a.click();
+      toast('📅 已导出日历提醒文件');
+    };
+
+    load();
+    render();
+  </script>
+</body>
+</html>
