@@ -46,6 +46,53 @@
       color: #fff;
       padding: calc(20px + env(safe-area-inset-top)) 20px 22px;
       border-radius: 0 0 24px 24px;
+      transition: background 0.25s ease;
+    }
+
+    .theme-dots {
+      display: flex;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .theme-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      cursor: pointer;
+    }
+
+    .theme-dot.active {
+      border-color: #1a1714;
+      transform: scale(1.1);
+    }
+
+    .pick-list {
+      max-height: 150px;
+      overflow-y: auto;
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 10px;
+      background: #fdfbf7;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pick-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pick-item input {
+      width: 19px;
+      height: 19px;
+      accent-color: var(--green);
     }
 
     .header h1 {
@@ -411,7 +458,7 @@
 <body>
   <div class="app">
     <header class="header">
-      <h1>🎂 家人生日</h1>
+      <h1 id="appTitle">🎂 家人生日</h1>
       <p class="today" id="todayLine">正在加载日期...</p>
     </header>
 
@@ -483,17 +530,38 @@
     </div>
   </div>
 
-  <!-- 发给家人专属链接弹窗 -->
+  <!-- 发给家人专属链接弹窗（支持按人定制抬头、主题色和名单） -->
   <div class="modal-bg" id="shareModal">
     <div class="sheet">
-      <h2>📤 发到微信群，全家同步！</h2>
-      <p style="font-size:15.5px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
-        把下面这段带链接的文字发到家庭微信群，<strong>爸妈和姐姐点一下链接就会自动打开，而且全家人名单全都在里面</strong>，不用自己输！
+      <h2>📤 为家人定制专属生日小本</h2>
+      <p style="font-size:14.5px;color:var(--muted);margin:0 0 14px;line-height:1.55;">
+        给不同家人（比如妈妈、大姐、三姐）分别生成专属链接，<strong>对方点开后就是写着 Ta 名字的专属版本</strong>，互不干扰！
       </p>
-      <textarea class="f-in" id="shareBox" rows="4" readonly style="font-size:14px;"></textarea>
+
+      <div class="field">
+        <label>1. 这个本子是发给谁的？（选填）</label>
+        <input class="f-in" id="sOwner" type="text" placeholder="如：妈妈、大姐、三姐（留空叫家人生日）" />
+      </div>
+
+      <div class="field">
+        <label>2. 给 Ta 选一个主题颜色</label>
+        <div class="theme-dots" id="themeDots">
+          <button type="button" class="theme-dot active" data-col="#c8553d" style="background:#c8553d;" title="暖陶土红"></button>
+          <button type="button" class="theme-dot" data-col="#1d755d" style="background:#1d755d;" title="松柏绿"></button>
+          <button type="button" class="theme-dot" data-col="#29599c" style="background:#29599c;" title="雅致蓝"></button>
+          <button type="button" class="theme-dot" data-col="#7a4b82" style="background:#7a4b82;" title="温柔紫"></button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>3. 勾选要放进 Ta 本子里的名单</label>
+        <div class="pick-list" id="pickList"></div>
+      </div>
+
+      <textarea class="f-in" id="shareBox" rows="3" readonly style="font-size:13.5px;"></textarea>
       <div class="sheet-actions" style="grid-template-columns:1fr 2fr;">
         <button type="button" class="bar-btn share" id="closeShareBtn">关闭</button>
-        <button type="button" class="bar-btn add" id="copyShareBtn" style="background:var(--green);">📋 一键复制发微信</button>
+        <button type="button" class="bar-btn add" id="copyShareBtn" style="background:var(--green);">📋 复制专属链接发微信</button>
       </div>
     </div>
   </div>
@@ -581,29 +649,37 @@
 
     // ==================== 数据存储与链接一键同步 ====================
     const KEY = 'mom_bday_simple_v1';
+    const PROFILE_KEY = 'mom_bday_profile_v1';
     const DEFAULT_LIST = [
       { id: 'd1', name: '示例：妈妈', cal: 'lunar', month: 11, day: 15, note: '点最底下「子女管理」可以修改或删掉示例' },
       { id: 'd2', name: '示例：爸爸', cal: 'solar', month: 12, day: 20, note: '点下方「记个生日」就能添加家人' }
     ];
 
     let people = [];
+    let profile = { owner: '', theme: '#c8553d' };
     let formCal = 'lunar';
 
-    function encodeList(list) {
-      const compact = list.map(p => [p.name, p.cal === 'lunar' ? 1 : 0, p.month, p.day, p.note || '']);
+    function encodePayload(owner, theme, list) {
+      const compact = {
+        o: owner || '',
+        c: theme || '#c8553d',
+        l: list.map(p => [p.name, p.cal === 'lunar' ? 1 : 0, p.month, p.day, p.note || ''])
+      };
       const bytes = new TextEncoder().encode(JSON.stringify(compact));
       let bin = '';
       bytes.forEach(b => bin += String.fromCharCode(b));
       return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     }
 
-    function decodeList(code) {
+    function decodePayload(code) {
       const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
       const bin = atob(b64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const arr = JSON.parse(new TextDecoder().decode(bytes));
-      return arr.map((x, idx) => ({
+      const parsed = JSON.parse(new TextDecoder().decode(bytes));
+      // 兼容旧版数组格式与新版定制对象格式
+      const arr = Array.isArray(parsed) ? parsed : (parsed.l || []);
+      const list = arr.map((x, idx) => ({
         id: 'sync-' + Date.now() + '-' + idx,
         name: x[0],
         cal: x[1] ? 'lunar' : 'solar',
@@ -611,6 +687,19 @@
         day: x[3],
         note: x[4] || ''
       }));
+      return {
+        owner: Array.isArray(parsed) ? '' : (parsed.o || ''),
+        theme: Array.isArray(parsed) ? '#c8553d' : (parsed.c || '#c8553d'),
+        list
+      };
+    }
+
+    function applyProfile() {
+      const col = profile.theme || '#c8553d';
+      document.documentElement.style.setProperty('--red', col);
+      const title = profile.owner ? `🎂 ${profile.owner}的生日小本` : '🎂 家人生日';
+      document.getElementById('appTitle').textContent = title;
+      document.title = profile.owner ? `${profile.owner}的生日小本` : '家人生日';
     }
 
     function load() {
@@ -620,19 +709,27 @@
       } catch {
         people = [...DEFAULT_LIST];
       }
-      // 点开家人发来的专属链接时，自动同步全家人名单！
+      try {
+        const pRaw = localStorage.getItem(PROFILE_KEY);
+        if (pRaw) profile = { ...profile, ...JSON.parse(pRaw) };
+      } catch {}
+      // 点开家人发来的专属链接时，自动应用专属抬头、颜色与名单！
       const hash = location.hash || '';
       if (hash.startsWith('#b=')) {
         try {
-          const incoming = decodeList(hash.slice(3));
-          if (incoming.length > 0) {
-            people = incoming;
+          const data = decodePayload(hash.slice(3));
+          if (data.list.length > 0) {
+            people = data.list;
+            profile = { owner: data.owner, theme: data.theme };
             save();
+            localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
             history.replaceState(null, '', location.pathname);
-            setTimeout(() => toast(`🎉 已自动同步全家人 ${incoming.length} 条生日！`), 350);
+            const who = profile.owner ? `「${profile.owner}的生日小本」` : '全家人名单';
+            setTimeout(() => toast(`🎉 已为您打开${who}（共 ${people.length} 人）！`), 350);
           }
         } catch {}
       }
+      applyProfile();
     }
 
     function save() { localStorage.setItem(KEY, JSON.stringify(people)); }
@@ -722,7 +819,8 @@
       window.speechSynthesis.cancel();
       const today = new Date();
       const sorted = people.map(p => ({ ...p, ...getNextBirthday(p, today) })).sort((a, b) => a.daysLeft - b.daysLeft);
-      let msg = `今天是 ${today.getMonth() + 1} 月 ${today.getDate()} 日。`;
+      const greet = profile.owner ? `${profile.owner}您好，` : '';
+      let msg = `${greet}今天是 ${today.getMonth() + 1} 月 ${today.getDate()} 日。`;
       if (sorted.length === 0) {
         msg += '目前还没有记录家人生日。';
       } else {
@@ -812,14 +910,45 @@
       toast(`✅ 已记下「${obj.name}」的生日`);
     };
 
-    // ==================== 一键生成全家同步链接发微信 ====================
+    // ==================== 一键按人定制专属链接发微信 ====================
     const shareModal = document.getElementById('shareModal');
     const shareBox = document.getElementById('shareBox');
-    document.getElementById('openShareBtn').onclick = () => {
-      const code = encodeList(people);
+    const sOwner = document.getElementById('sOwner');
+    const pickList = document.getElementById('pickList');
+    let shareTheme = '#c8553d';
+
+    function refreshShareLink() {
+      const owner = sOwner.value.trim();
+      const checkedIds = new Set(Array.from(pickList.querySelectorAll('input:checked')).map(i => i.value));
+      const chosen = people.filter(p => checkedIds.has(p.id));
+      const code = encodePayload(owner, shareTheme, chosen);
       const baseUrl = location.origin + location.pathname;
       const link = location.protocol.startsWith('http') ? `${baseUrl}#b=${code}` : `#b=${code}`;
-      shareBox.value = `🎂 这是咱们全家人的生日表，在微信里直接点开就能看：\n${link}`;
+      const label = owner ? `给${owner}专属定制的生日小本` : '咱们全家人的生日表';
+      shareBox.value = `🎂 这是${label}，在微信里直接点开就能看：\n${link}`;
+    }
+
+    document.querySelectorAll('#themeDots .theme-dot').forEach(dot => {
+      dot.onclick = () => {
+        document.querySelectorAll('#themeDots .theme-dot').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active');
+        shareTheme = dot.dataset.col;
+        refreshShareLink();
+      };
+    });
+    sOwner.oninput = refreshShareLink;
+
+    document.getElementById('openShareBtn').onclick = () => {
+      sOwner.value = '';
+      pickList.innerHTML = '';
+      people.forEach(p => {
+        const lbl = document.createElement('label');
+        lbl.className = 'pick-item';
+        lbl.innerHTML = `<input type="checkbox" value="${p.id}" checked /><span>${esc(p.name)}（${fmtBirth(p)}）</span>`;
+        lbl.querySelector('input').onchange = refreshShareLink;
+        pickList.appendChild(lbl);
+      });
+      refreshShareLink();
       shareModal.classList.add('open');
     };
     document.getElementById('closeShareBtn').onclick = () => shareModal.classList.remove('open');
